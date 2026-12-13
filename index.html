@@ -1,0 +1,747 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Pemeriksa LJK MTsN 3</title>
+<meta name="claude:search" content="Aplikasi pemeriksa lembar jawaban komputer (LJK) lewat kamera HP untuk guru. Pilih mata pelajaran, kelas dan siswa, foto LJK, nilai terhitung otomatis, kunci dan nilai tersimpan bersama, rekap bisa diunduh ke Excel.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* satu kolom: pilih mapel, lalu Periksa / Kunci / Rekap / Data */
+:root{--bg:#f3f6f4;--card:#fff;--fg:#14211b;--mut:#5b6b63;--line:#cfd9d3;--acc:#0b6b45;--on:#fff;--bad:#b3261e;--warn:#8a5a00}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1512;--card:#18201c;--fg:#e6eee9;--mut:#99aaa1;--line:#2f3d35;--acc:#4cc48e;--on:#06231a;--bad:#ff8a80;--warn:#f2c14e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1512;--card:#18201c;--fg:#e6eee9;--mut:#99aaa1;--line:#2f3d35;--acc:#4cc48e;--on:#06231a;--bad:#ff8a80;--warn:#f2c14e;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 40px}
+main{max-width:640px;margin:auto;display:flex;flex-direction:column;gap:14px}
+h1{font-size:1.3rem;margin:0}h2{font-size:1rem;margin:14px 0 6px}p{margin:0}.mut{color:var(--mut);font-size:.9rem}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+button,.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:10px 12px;cursor:pointer;text-align:center}
+button:disabled{opacity:.5;cursor:default}
+button.pri,.btn.pri,nav button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+:focus-visible,.btn:focus-within{outline:3px solid var(--warn);outline-offset:2px}
+label.btn{position:relative}.btn input{position:absolute;opacity:0;width:1px;height:1px}
+label:not(.btn){display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--mut);min-width:0}
+input[type=text],select,textarea{font:inherit;width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
+textarea{height:110px;font-size:.85rem}
+section{display:flex;flex-direction:column;gap:10px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row>*{flex:1 1 150px}
+.qs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:4px 14px}
+.q{display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}.q b{width:3em;font-weight:600}
+.o{width:34px;height:34px;padding:0;border-radius:50%}.o[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+canvas{width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff;touch-action:manipulation}
+canvas.big{width:260%;max-width:none}
+.score{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 16px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.score strong{font-size:2rem;color:var(--acc);font-variant-numeric:tabular-nums}
+.msg,.note{color:var(--warn)}.msg:empty,.note:empty{display:none}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}td button{padding:3px 8px;color:var(--bad)}.none{color:var(--mut)}
+.mrow{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between}.mrow select{width:auto;max-width:100%}
+</style>
+<main>
+<header><h1>Pemeriksa LJK</h1><p class="mut">MTsN 3 Tanah Datar · Ujian Semester Ganjil 2026/2027</p></header>
+<p class="note" id="mode" role="status"></p>
+<label>Mata pelajaran<select id="mapel"></select></label>
+<p class="mut" id="jinfo"></p>
+<nav role="tablist">
+<button role="tab" data-t="periksa">Periksa</button><button role="tab" data-t="kunci">Kunci</button><button role="tab" data-t="rekap">Rekap</button><button role="tab" data-t="data">Data</button></nav>
+<p class="msg" id="msg" role="status"></p>
+<div id="manual" hidden><p class="msg" id="mtext"></p><canvas id="mcv"></canvas></div>
+
+<section id="periksa">
+<div class="row"><label>Kelas<select id="pkelas"></select></label><label>Siswa<select id="psiswa"></select></label></div>
+<p class="mut" id="pprog"></p>
+<p class="msg" id="dup"></p>
+<div class="row"><label class="btn pri">Foto LJK<input type="file" accept="image/*" capture="environment" id="fcam"></label>
+<label class="btn">Pilih dari galeri<input type="file" accept="image/*" multiple id="fgal"></label></div>
+<p class="mut">Foto dari atas di tempat terang, ketiga bilah judul hitam harus terlihat utuh. Dari galeri bisa memilih banyak foto sekaligus. Setelah disimpan, siswa berikutnya yang belum dinilai terpilih otomatis.</p>
+<div id="hasil" hidden>
+<div class="score"><strong id="nilai"></strong><span id="rinci"></span></div>
+<p class="mut">Hijau: benar. Merah: salah. Lingkaran putus-putus: kunci yang tidak dipilih. Kuning: arsiran ragu, mohon dicek. Ketuk bulatan untuk memperbaiki hasil baca.</p>
+<p class="msg" id="ragu"></p>
+<button id="zoom" type="button" aria-pressed="false">Perbesar lembar</button>
+<div class="scroll"><canvas id="cv"></canvas></div>
+<p class="mut">Nama di lembar, untuk dicocokkan dengan siswa yang dipilih:</p>
+<canvas id="idcv"></canvas>
+<button class="pri" id="simpan">Simpan nilai</button>
+</div>
+</section>
+
+<section id="kunci" hidden>
+<p class="mut" id="kstat"></p><p class="mut" id="ksave"></p>
+<div class="row"><label class="btn">Isi dari foto LJK kunci<input type="file" accept="image/*" id="fkunci"></label><button id="kosong">Kosongkan kunci</button></div>
+<div id="kform"></div>
+</section>
+
+<section id="rekap" hidden>
+<label>Kelas<select id="rkelas"></select></label>
+<p class="mut" id="rstat"></p>
+<div class="scroll"><table id="tbl"></table></div>
+<div class="row"><button class="pri" id="unduh">Unduh nilai mapel ini (semua kelas)</button><button id="unduhm">Unduh semua mapel (kelas ini)</button></div>
+<div class="row"><button id="salin">Salin untuk Excel (kelas ini)</button><button id="hitung">Hitung ulang dari jawaban tersimpan</button></div>
+<textarea id="teks" hidden readonly aria-label="Data rekap"></textarea>
+<p class="mut">Hitung ulang dipakai kalau kunci jawaban diperbaiki setelah LJK diperiksa.</p>
+</section>
+
+<section id="data" hidden>
+<h2>Mata pelajaran</h2>
+<div id="mlist"></div>
+<label>Tambah mata pelajaran (satu per baris)<textarea id="mbaru" placeholder="Matematika&#10;Bahasa Indonesia"></textarea></label>
+<div class="row"><label>Jenis ujian<select id="mjenis"></select></label><button id="madd" style="align-self:end">Tambah</button></div>
+<h2>Data siswa</h2>
+<p class="mut" id="sstat"></p>
+<div id="impbox">
+<label>Tempel data dari Excel (kolom Nama dan Kelas)<textarea id="spaste" placeholder="Nama&#9;Kelas&#10;ANGGUN YUSNI OKTAVIA&#9;8.1"></textarea></label>
+<div class="row"><label class="btn">Buka berkas CSV<input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" id="sfile"></label><button class="pri" id="sapply">Terapkan data siswa</button></div>
+<p class="mut">Kelas yang ada di data tempelan diganti seluruhnya, kelas lain tidak berubah. Kolom lain seperti NISN diabaikan dan tidak disimpan. Nilai siswa yang sudah ada tetap terhubung selama namanya sama.</p>
+</div>
+</section>
+</main>
+<script>
+/* Pembaca LJK MTsN 3 Tanah Datar. Koordinat dalam ruang acuan 1104 x 1010. */
+const LJK = (() => {
+  const W = 1104, H = 1010;
+  // sudut bilah hitam judul: Bagian I, II, III (TL,TR,BR,BL)
+  let BARS = [[[68,340],[1061,340],[1061,367],[68,368]],[[66,672],[640,669],[640,697],[66,700]],[[658,669],[1062,668],[1062,697],[658,698]]];
+  const rows = [];
+  const add = (part, no, sub, labels, xs, y, r) => rows.push({part, no, sub, labels, xs, y, r});
+  for (let i = 0; i < 30; i++) {
+    const col = Math.floor(i / 10), k = i % 10;
+    const xs = [[200,233.3,266,299.3],[529.3,562.5,596,630],[863,896.5,930,963.5]][col];
+    add(1, i + 1, '', 'ABCD', xs, 389.8 + k * 26.5 - (col === 2 ? 1 : 0), 11);
+  }
+  for (let i = 0; i < 15; i++) {
+    const col = i < 8 ? 0 : 1, k = i < 8 ? i : i - 8;
+    add(2, 31 + i, '', 'ABCD', col ? [465,498.3,532,565.5] : [176.7,210,243.3,276.7], 721 + k * 32, 11.5);
+  }
+  [718.8,772,825,877.5,930.5].forEach((y0, n) => ['a','b','c'].forEach((s, j) =>
+    add(3, 46 + n, s, 'BS', [782,809.5], y0 + j * 15.1, 7.8)));
+
+  function gray(img) {
+    const {data, width, height} = img, g = new Uint8Array(width * height);
+    for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (data[j] * 77 + data[j+1] * 150 + data[j+2] * 29) >> 8;
+    return {g, w: width, h: height};
+  }
+  function integral(a, w, h) {
+    const s = new Float64Array((w + 1) * (h + 1));
+    for (let y = 0; y < h; y++) { let row = 0;
+      for (let x = 0; x < w; x++) { row += a[y*w+x]; s[(y+1)*(w+1)+x+1] = s[y*(w+1)+x+1] + row; } }
+    return (x0, y0, x1, y1) => {
+      x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(w, x1); y1 = Math.min(h, y1);
+      return {sum: s[y1*(w+1)+x1] - s[y0*(w+1)+x1] - s[y1*(w+1)+x0] + s[y0*(w+1)+x0], n: Math.max(1, (x1-x0)*(y1-y0))};
+    };
+  }
+  // Cari bilah hitam: ambang lokal, buang garis tipis, ambil komponen panjang dan padat.
+  function findBars({g, w, h}) {
+    const mean = integral(g, w, h), rad = Math.round(Math.max(w, h) / 20);
+    const bin = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const m = mean(x-rad, y-rad, x+rad+1, y+rad+1);
+      bin[y*w+x] = g[y*w+x] < Math.min(150, m.sum / m.n * 0.72) ? 1 : 0;
+    }
+    const k = Math.max(2, Math.round(Math.max(w, h) / 480)), side = (2*k+1) ** 2;
+    const ib = integral(bin, w, h), er = new Uint8Array(w * h);
+    for (let y = k; y < h-k; y++) for (let x = k; x < w-k; x++) er[y*w+x] = ib(x-k, y-k, x+k+1, y+k+1).sum >= side * 0.93 ? 1 : 0;
+    const ie = integral(er, w, h), op = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) op[y*w+x] = bin[y*w+x] && ie(x-k, y-k, x+k+1, y+k+1).sum > 0 ? 1 : 0;
+    const out = [], stack = [];
+    for (let s = 0; s < op.length; s++) {
+      if (!op[s]) continue;
+      const px = []; op[s] = 0; stack.push(s);
+      while (stack.length) {
+        const p = stack.pop(); px.push(p); const x = p % w;
+        for (const q of [x > 0 ? p-1 : -1, x < w-1 ? p+1 : -1, p-w, p+w])
+          if (q >= 0 && q < op.length && op[q]) { op[q] = 0; stack.push(q); }
+      }
+      if (px.length < w * h * 0.0015) continue;
+      let cx = 0, cy = 0; for (const p of px) { cx += p % w; cy += (p / w) | 0; }
+      cx /= px.length; cy /= px.length;
+      let a = 0, b = 0, c = 0;
+      for (const p of px) { const dx = p % w - cx, dy = ((p / w) | 0) - cy; a += dx*dx; b += dx*dy; c += dy*dy; }
+      const th = 0.5 * Math.atan2(2*b, a - c), ux = Math.cos(th), uy = Math.sin(th);
+      let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+      for (const p of px) { const dx = p % w - cx, dy = ((p / w) | 0) - cy, u = dx*ux+dy*uy, v = -dx*uy+dy*ux;
+        u0 = Math.min(u0,u); u1 = Math.max(u1,u); v0 = Math.min(v0,v); v1 = Math.max(v1,v); }
+      const len = u1-u0+1, th2 = v1-v0+1;
+      if (len / th2 < 8 || len / th2 > 70 || px.length / (len * th2) < 0.62) continue;
+      out.push({px, cx, cy, ux, uy, len, w});
+    }
+    return out.sort((p, q) => q.len - p.len).slice(0, 8);
+  }
+  function corners(bar, ux, uy) {
+    const best = [[-1e9],[-1e9],[-1e9],[-1e9]], dirs = [[-1,-1],[1,-1],[1,1],[-1,1]];
+    for (const p of bar.px) {
+      const x = p % bar.w, y = (p / bar.w) | 0, u = x*ux + y*uy, v = -x*uy + y*ux;
+      dirs.forEach(([du, dv], i) => { const s = du*u + dv*v*3; if (s > best[i][0]) best[i] = [s, x, y]; });
+    }
+    return best.map(b => [b[1], b[2]]);
+  }
+  // Homografi acuan -> foto (kuadrat terkecil)
+  function homography(src, dst) {
+    const nrm = p => [p[0]/1000, p[1]/1000], A = Array.from({length: 8}, () => new Array(9).fill(0));
+    const acc = (row, val) => { for (let i = 0; i < 8; i++) { for (let j = 0; j < 8; j++) A[i][j] += row[i]*row[j]; A[i][8] += row[i]*val; } };
+    src.forEach((s, i) => { const [x,y] = nrm(s), [X,Y] = nrm(dst[i]);
+      acc([x,y,1,0,0,0,-x*X,-y*X], X); acc([0,0,0,x,y,1,-x*Y,-y*Y], Y); });
+    for (let c = 0; c < 8; c++) {
+      let p = c; for (let r = c+1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      [A[c], A[p]] = [A[p], A[c]];
+      if (Math.abs(A[c][c]) < 1e-12) return null;
+      for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c]/A[c][c]; for (let j = c; j < 9; j++) A[r][j] -= f*A[c][j]; }
+    }
+    const h = A.map((r, i) => r[8]/r[i]);
+    return (x, y) => { x /= 1000; y /= 1000; const d = h[6]*x + h[7]*y + 1;
+      return [(h[0]*x + h[1]*y + h[2])/d*1000, (h[3]*x + h[4]*y + h[5])/d*1000]; };
+  }
+  function locate(gr) {
+    const bars = findBars(gr);
+    let best = null;
+    for (const A of bars) for (const B of bars) for (const C of bars) {
+      if (A === B || A === C || B === C || B.len > A.len*0.72 || B.len < A.len*0.44 || C.len > A.len*0.52 || C.len < A.len*0.29) continue;
+      for (const sign of [1, -1]) {
+        const ux = A.ux*sign, uy = A.uy*sign;
+        const down = M => (-(M.cx-A.cx)*uy + (M.cy-A.cy)*ux) / A.len;
+        const right = M => ((M.cx-A.cx)*ux + (M.cy-A.cy)*uy) / A.len;
+        if (down(B) < 0.2 || down(B) > 0.5 || down(C) < 0.2 || down(C) > 0.5 || right(B) > -0.1 || right(C) < 0.15) continue;
+        const dst = [A,B,C].flatMap(b => corners(b, ux, uy)), f = homography(BARS.flat(), dst);
+        if (!f) continue;
+        const err = Math.sqrt(BARS.flat().reduce((s, p, i) => { const q = f(...p); return s + (q[0]-dst[i][0])**2 + (q[1]-dst[i][1])**2; }, 0) / 12) / A.len;
+        if (!best || err < best.err) best = {err, f, dst};
+      }
+    }
+    return best && best.err < 0.012 ? best : null;
+  }
+  function warp(gr, f) {
+    const out = new Uint8Array(W*H), {g, w, h} = gr;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const [X, Y] = f(x, y), x0 = Math.floor(X), y0 = Math.floor(Y);
+      if (x0 < 0 || y0 < 0 || x0 >= w-1 || y0 >= h-1) { out[y*W+x] = 255; continue; }
+      const dx = X-x0, dy = Y-y0, i = y0*w+x0;
+      out[y*W+x] = (g[i]*(1-dx) + g[i+1]*dx)*(1-dy) + (g[i+w]*(1-dx) + g[i+w+1]*dx)*dy;
+    }
+    return out;
+  }
+  const at = (a, x, y) => a[Math.min(H-1, Math.max(0, Math.round(y)))*W + Math.min(W-1, Math.max(0, Math.round(x)))];
+  function measure(a) {
+    return rows.map(row => {
+      const sample = [];
+      for (let y = row.y-30; y <= row.y+30; y += 3) for (let x = row.xs[0]-30; x <= row.xs[row.xs.length-1]+30; x += 3) sample.push(at(a, x, y));
+      sample.sort((p, q) => p-q);
+      const white = Math.max(60, sample[(sample.length*0.85)|0]);
+      const dark = v => Math.max(0, Math.min(1, (white - v) / (white*0.75)));
+      const reach = row.part === 3 ? 4 : 6;
+      let best = {s: -1};
+      for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+        let s = 0;
+        for (const cx of row.xs) for (let t = 0; t < 24; t++) {
+          const c = Math.cos(t*Math.PI/12), n = Math.sin(t*Math.PI/12);
+          s += dark(at(a, cx+dx+c*(row.r-0.7), row.y+dy+n*(row.r-0.7)));
+        }
+        s -= (Math.abs(dx)+Math.abs(dy))*0.05;
+        if (s > best.s) best = {s, dx, dy};
+      }
+      // Nilai arsiran hanya di sekeliling huruf cetak, agar huruf tidak ikut terhitung.
+      const pos = row.xs.map(x => [x+best.dx, row.y+best.dy]), R = row.r*0.74, lx = row.r*0.36, ly = row.r*0.47;
+      const fill = pos.map(([cx, cy]) => { let s = 0, n = 0;
+        for (let y = -R; y <= R; y += 0.7) for (let x = -R; x <= R; x += 0.7)
+          if (x*x+y*y <= R*R && (Math.abs(x) > lx || Math.abs(y) > ly)) { s += dark(at(a, cx+x, cy+y)); n++; }
+        return s/n; });
+      return {pos, fill};
+    });
+  }
+  const marksFrom = (m, thr) => m.map(r => r.fill.map(v => v >= thr));
+  // kunci[i] = daftar indeks bulatan yang benar untuk baris i
+  function score(marks, key, parts = [1, 2, 3]) {
+    const out = {p1: 0, p2: 0, p3: 0, m1: 0, m2: 0, m3: 0, status: []};
+    rows.forEach((row, i) => {
+      if (!parts.includes(row.part)) { out.status.push(null); return; }
+      const k = key[i] || [], got = marks[i].map((v, j) => v ? j : -1).filter(j => j >= 0);
+      const need = row.part === 2 ? 2 : 1;
+      if (k.length !== need) { out.status.push(null); return; }
+      const ok = got.length === need && k.every(j => got.includes(j));
+      out['m'+row.part]++; if (ok) out['p'+row.part]++;
+      out.status.push(ok);
+    });
+    out.total = out.p1+out.p2+out.p3; out.max = out.m1+out.m2+out.m3;
+    out.nilai = out.max ? Math.round(out.total/out.max*10000)/100 : 0;
+    return out;
+  }
+  return {W, H, rows, BARS: () => BARS, setBars: b => BARS = b, gray, findBars, corners, locate, homography, warp, measure, marksFrom, score};
+})();
+
+const $ = id => document.getElementById(id), R = LJK.rows;
+const PARTS = {campuran: [1, 2, 3], pg30: [1]};
+const JENIS = {campuran: 'Campuran 50 soal (maks. 60 poin)', pg30: 'PG biasa 30 soal (nilai maks. 100)'};
+const NAT = (a, b) => a.localeCompare(b, 'id', {numeric: true});
+const slug = s => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+const kid = n => n.replace(/[^A-Za-z0-9_.~:@+-]/g, '-');
+const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };
+const el = (tag, text, props) => { const e = document.createElement(tag); if (text != null) e.textContent = text; return Object.assign(e, props); };
+const pref = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};
+const say = t => $('msg').textContent = t;
+const clone = x => JSON.parse(JSON.stringify(x));
+const S = {mapel: {}, kelas: {}, nilai: {}, cur: null, kunci: Array(R.length).fill(''), dirty: false, canWrite: true, canEdit: true, shared: false, slow: false, loaded: {mapel: false, kelas: false}};
+let db = null, user = null, downloads = null, unNilai = null, cur = null, queue = [], manualCancel = null;
+
+/* Penyimpanan cadangan di perangkat ini, bentuknya sama dengan db bersama. */
+function LocalDB() {
+  let mem = {}; try { mem = JSON.parse(localStorage.getItem('ljk-lokal') || '{}'); } catch (e) {}
+  const subs = new Set(), meta = {fromCache: false, hasPendingWrites: false};
+  const persist = () => { try { localStorage.setItem('ljk-lokal', JSON.stringify(mem)); } catch (e) {} setTimeout(() => subs.forEach(f => f()), 0); };
+  const par = p => p.slice(0, p.lastIndexOf('/'));
+  const snap = p => ({id: p.slice(p.lastIndexOf('/') + 1), exists: p in mem, data: () => p in mem ? clone(mem[p]) : undefined, metadata: meta});
+  const qs = docs => ({docs, size: docs.length, empty: !docs.length, metadata: meta});
+  const list = c => Object.keys(mem).filter(k => par(k) === c).sort().map(snap);
+  const doc = path => ({path, id: path.slice(path.lastIndexOf('/') + 1),
+    get: async () => snap(path),
+    set: async d => { mem[path] = clone(d); persist(); },
+    update: async d => { if (!(path in mem)) throw {code: 'invalid_argument'}; Object.assign(mem[path], clone(d)); persist(); },
+    delete: async () => { delete mem[path]; persist(); }});
+  const collection = path => ({path, doc: id => doc(path + '/' + id), get: async () => qs(list(path)),
+    onSnapshot(next) { const f = () => next(qs(list(path))); subs.add(f); setTimeout(f, 0); return () => subs.delete(f); }});
+  return {doc, collection};
+}
+
+function banner() {
+  let t = '';
+  if (!db) t = 'Menyambungkan ke data bersama…';
+  else if (!S.shared) t = 'Mode perangkat ini saja: data tidak dibagikan ke guru lain. Buka aplikasi lewat tautan dari pemilik untuk memakai data bersama.';
+  else if (!S.canWrite) t = 'Akun Anda hanya bisa melihat. Minta pemilik membagikan sebagai Contributor atau Editor agar bisa menyimpan.';
+  else if (S.slow) t = 'Belum tersambung ke data bersama. Periksa koneksi internet, data muncul setelah tersambung.';
+  $('mode').textContent = t;
+}
+async function w(fn) {
+  if (!db) { say('Belum tersambung ke data bersama.'); return false; }
+  if (!S.canWrite) { say('Akun Anda hanya bisa melihat. Minta pemilik membagikan sebagai Contributor atau Editor.'); return false; }
+  try { await fn(); return true; }
+  catch (e) { say(e?.code === 'invalid_argument' ? 'Perubahan ditolak: akun Anda tidak punya izin mengubah data ini.' : 'Gagal menyimpan (' + (e?.code || 'kesalahan') + '). Coba lagi.'); return false; }
+}
+const now = () => new Date().toISOString();
+const fmt = iso => { try { return new Date(iso).toLocaleString('id-ID', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); } catch (e) { return ''; } };
+
+/* ---------- mata pelajaran ---------- */
+const meta = () => S.mapel[S.cur];
+const parts = () => PARTS[meta()?.jenis] || PARTS.campuran;
+const relRows = () => R.map((r, i) => i).filter(i => parts().includes(R[i].part));
+const need = i => R[i].part === 2 ? 2 : 1;
+const keyIdx = () => S.kunci.map((s, i) => [...s].map(c => R[i].labels.indexOf(c)).filter(j => j >= 0));
+const keyDone = () => relRows().filter(i => S.kunci[i].length === need(i) && [...S.kunci[i]].every(c => R[i].labels.includes(c))).length;
+const padKey = a => Array.from({length: R.length}, (_, i) => String(a?.[i] ?? ''));
+let mapelSig = '';
+function drawMapelSelect() {
+  const list = Object.entries(S.mapel).sort((a, b) => a[1].nama.localeCompare(b[1].nama, 'id'));
+  const sig = JSON.stringify(list.map(([id, m]) => [id, m.nama]));
+  const sel = $('mapel');
+  if (sig !== mapelSig) {
+    mapelSig = sig; sel.textContent = '';
+    if (!list.length) sel.append(new Option('Belum ada mata pelajaran (tambah di tab Data)', ''));
+    list.forEach(([id, m]) => sel.append(new Option(m.nama, id)));
+  }
+  const want = S.mapel[S.cur] ? S.cur : (S.mapel[pref.get('ljk-mapel')] ? pref.get('ljk-mapel') : (list[0]?.[0] || null));
+  sel.value = want || '';
+  const changed = want !== S.cur; S.cur = want; return changed;
+}
+let shownJenis = null;
+function onMapel() {
+  const changed = drawMapelSelect();
+  if (changed) return switchMapel();
+  const m = meta();
+  if (m && m.jenis !== shownJenis) buildKeyForm();
+  if (m && !S.dirty) { S.kunci = padKey(m.kunci); syncKey(); }
+  drawInfo(); drawMlist(); drawProg(); if (cur) render();
+}
+function switchMapel() {
+  if (unNilai) { unNilai(); unNilai = null; }
+  S.nilai = {}; S.dirty = false; const m = meta(); pref.set('ljk-mapel', S.cur || '');
+  S.kunci = padKey(m?.kunci); buildKeyForm(); drawInfo(); drawMlist(); fillSiswa(); drawRekap();
+  if (S.cur) unNilai = db.collection('nilai/' + S.cur + '/baris').onSnapshot(q => {
+    S.nilai = Object.fromEntries(q.docs.map(d => [d.id, d.data()]));
+    markSiswa(); drawProg(); dupNote(); drawRekap();
+  }, e => say('Koneksi data nilai terputus (' + (e?.code || '') + '). Muat ulang halaman.'));
+  if (cur) render();
+}
+function drawInfo() {
+  const m = meta();
+  $('jinfo').textContent = m ? JENIS[m.jenis] || '' : '';
+}
+
+/* ---------- kunci ---------- */
+let keyBtns = [], kTimer = null, kVer = 0;
+function buildKeyForm() {
+  const box = $('kform'); box.textContent = ''; keyBtns = []; const m = meta(); shownJenis = m?.jenis || null;
+  if (!m) { keyStat(); return; }
+  const titles = {1: 'Bagian I: pilih 1 (no. 1–30)', 2: 'Bagian II: pilih 2 (no. 31–45)', 3: 'Bagian III: Benar / Salah (no. 46–50)'};
+  let grid, part = 0;
+  relRows().forEach(i => {
+    const row = R[i];
+    if (row.part !== part) { part = row.part; box.append(el('h2', titles[part])); grid = el('div', null, {className: 'qs'}); box.append(grid); }
+    const line = el('div', null, {className: 'q'}); line.append(el('b', row.no + row.sub));
+    keyBtns[i] = [...row.labels].map(L => {
+      const b = el('button', L, {className: 'o', type: 'button'});
+      b.setAttribute('aria-label', `Nomor ${row.no}${row.sub} jawaban ${L}`);
+      b.onclick = () => tapKey(i, L); line.append(b); return b;
+    });
+    grid.append(line);
+  });
+  syncKey();
+}
+function syncKey() {
+  keyBtns.forEach((bs, i) => bs && bs.forEach(b => b.setAttribute('aria-pressed', S.kunci[i].includes(b.textContent))));
+  keyStat();
+}
+function keyStat() {
+  const m = meta(), n = relRows().length;
+  $('kstat').textContent = m ? `Kunci ${m.nama} terisi ${keyDone()} dari ${n} butir. ${m.jenis === 'pg30' ? 'Nilai = jawaban benar ÷ 30 × 100.' : 'Poin: Bagian I 1 per nomor, Bagian II 1 per nomor (kedua jawaban harus tepat), Bagian III 1 per pernyataan. Nilai = poin ÷ 60 × 100.'}` : 'Pilih atau tambah mata pelajaran dulu.';
+  $('ksave').textContent = m?.diperbarui ? 'Terakhir diubah ' + fmt(m.diperbarui) + '. Perubahan tersimpan otomatis dan dilihat semua guru.' : '';
+  drawProg();
+}
+function tapKey(i, L) {
+  if (!S.canWrite) return say('Akun Anda hanya bisa melihat.');
+  let s = S.kunci[i];
+  if (s.includes(L)) s = s.replace(L, ''); else if (R[i].part === 2) s = (s + L).slice(-2); else s = L;
+  S.kunci[i] = s; touchKey(); syncKey();
+}
+function touchKey() { S.dirty = true; kVer++; $('ksave').textContent = 'Menyimpan…'; clearTimeout(kTimer); kTimer = setTimeout(saveKey, 600); }
+async function saveKey() {
+  const v = kVer, id = S.cur; if (!id) return;
+  const ok = await w(() => db.doc('mapel/' + id).update({kunci: [...S.kunci], diperbarui: now()}));
+  if (v === kVer) S.dirty = false;
+  if (!ok) $('ksave').textContent = 'Belum tersimpan.';
+}
+async function flushKey() { if (!S.dirty) return; clearTimeout(kTimer); await saveKey(); }
+let armedK = false;
+$('kosong').onclick = e => {
+  if (!S.cur) return;
+  if (!armedK) { armedK = true; e.target.textContent = 'Ketuk lagi untuk mengosongkan'; setTimeout(() => { armedK = false; e.target.textContent = 'Kosongkan kunci'; }, 3000); return; }
+  armedK = false; e.target.textContent = 'Kosongkan kunci'; S.kunci = Array(R.length).fill(''); touchKey(); syncKey();
+};
+$('fkunci').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  if (!S.cur) return say('Pilih mata pelajaran dulu.');
+  if (!S.canWrite) return say('Akun Anda hanya bisa melihat.');
+  const r = await read(file); if (!r) return;
+  relRows().forEach(i => { S.kunci[i] = r.marks[i].map((v, j) => v ? R[i].labels[j] : '').join('').slice(0, need(i) + 2); });
+  touchKey(); syncKey(); await flushKey();
+  say(`Kunci terbaca, ${keyDone()} dari ${relRows().length} butir lengkap. Periksa kembali setiap nomor di bawah.`);
+};
+
+/* ---------- membaca foto ---------- */
+async function loadImage(file) {
+  const url = URL.createObjectURL(file), img = new Image(); img.src = url;
+  try { await img.decode(); } finally { URL.revokeObjectURL(url); }
+  const s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(img, 0, 0, c.width, c.height);
+  return {canvas: c, gray: LJK.gray(x.getImageData(0, 0, c.width, c.height))};
+}
+function manualPick(photo) {
+  const names = ['kiri atas bilah BAGIAN I', 'kanan atas bilah BAGIAN I', 'kanan bawah bilah BAGIAN III', 'kiri bawah bilah BAGIAN II'];
+  const B = LJK.BARS(), src = [B[0][0], B[0][1], B[2][2], B[1][3]], cv = $('mcv'), x = cv.getContext('2d'), pts = [];
+  cv.width = photo.canvas.width; cv.height = photo.canvas.height; x.drawImage(photo.canvas, 0, 0); $('manual').hidden = false;
+  const ask = () => $('mtext').textContent = `Posisi LJK tidak terbaca otomatis. Ketuk sudut ${names[pts.length]} (${pts.length + 1}/4), atau ambil foto ulang.`;
+  ask();
+  return new Promise(done => {
+    manualCancel = () => done(null);
+    cv.onclick = e => {
+      const b = cv.getBoundingClientRect(), p = [(e.clientX - b.left) * cv.width / b.width, (e.clientY - b.top) * cv.height / b.height];
+      pts.push(p); x.fillStyle = '#e0261c'; x.beginPath(); x.arc(p[0], p[1], cv.width / 150, 0, 7); x.fill();
+      if (pts.length < 4) return ask();
+      cv.onclick = null; $('manual').hidden = true; done(LJK.homography(src, pts));
+    };
+  });
+}
+async function read(file) {
+  say('Membaca LJK…'); await new Promise(r => setTimeout(r, 30));
+  let photo; try { photo = await loadImage(file); } catch (e) { say('File itu tidak bisa dibuka sebagai gambar. Gunakan JPG atau PNG.'); return null; }
+  const found = LJK.locate(photo.gray); say('');
+  const f = found ? found.f : await manualPick(photo);
+  if (!f) return null;
+  const sheet = LJK.warp(photo.gray, f), m = LJK.measure(sheet);
+  return {sheet, m, marks: LJK.marksFrom(m, 0.36)};
+}
+
+/* ---------- periksa ---------- */
+function drawKelas() {
+  const ids = Object.keys(S.kelas).sort((a, b) => NAT(S.kelas[a].nama, S.kelas[b].nama));
+  for (const id of ['pkelas', 'rkelas']) {
+    const sel = $(id), keep = sel.value || pref.get('ljk-' + id) || '', sig = ids.join('|');
+    if (sel.dataset.sig !== sig) { sel.dataset.sig = sig; sel.textContent = ''; ids.forEach(k => sel.append(new Option('Kelas ' + S.kelas[k].nama, k))); }
+    sel.value = ids.includes(keep) ? keep : (ids[0] || '');
+  }
+  fillSiswa(); drawRekap(); drawSstat();
+}
+const optLabel = s => s.n + (S.nilai[s.id] ? ` — ${S.nilai[s.id].nilai} ✓` : '');
+let siswaSig = '';
+function fillSiswa() {
+  const k = S.kelas[$('pkelas').value], sel = $('psiswa'), keep = sel.value, sig = $('pkelas').value + JSON.stringify(k?.siswa || []);
+  if (sig !== siswaSig) {
+    siswaSig = sig; sel.textContent = '';
+    (k?.siswa || []).forEach(s => sel.append(new Option(optLabel(s), s.id)));
+    if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+  } else markSiswa();
+  drawProg(); dupNote();
+}
+function markSiswa() {
+  const k = S.kelas[$('pkelas').value];
+  [...$('psiswa').options].forEach((o, i) => { const s = k?.siswa[i]; if (s) o.text = optLabel(s); });
+}
+function drawProg() {
+  const k = S.kelas[$('pkelas').value], m = meta(); let t;
+  if (!Object.keys(S.kelas).length) t = 'Data siswa belum ada. Tambahkan di tab Data.';
+  else if (!m) t = 'Pilih atau tambah mata pelajaran dulu.';
+  else {
+    const n = (k?.siswa || []).filter(s => S.nilai[s.id]).length;
+    t = `${n} dari ${k?.siswa.length || 0} siswa kelas ${k?.nama || ''} sudah diperiksa untuk ${m.nama}.`;
+    const d = keyDone(), tot = relRows().length;
+    if (d < tot) t += ` Kunci baru terisi ${d} dari ${tot} butir, lengkapi di tab Kunci.`;
+  }
+  $('pprog').textContent = t;
+}
+function dupNote() {
+  const r = S.nilai[$('psiswa').value];
+  $('dup').textContent = r ? `Siswa ini sudah punya nilai ${r.nilai}. Menyimpan akan menggantikannya.` : '';
+}
+function advance() {
+  const k = S.kelas[$('pkelas').value], sel = $('psiswa'); if (!k) return;
+  const n = k.siswa.length, i = sel.selectedIndex;
+  for (let d = 1; d < n; d++) { const s = k.siswa[(i + d) % n]; if (!S.nilai[s.id]) { sel.value = s.id; break; } }
+  dupNote();
+}
+async function next() {
+  if (manualCancel) manualCancel();
+  $('manual').hidden = true; $('hasil').hidden = true; cur = null;
+  const file = queue.shift(); if (!file) return;
+  const r = await read(file); if (!r) return;
+  cur = r; cur.bg = document.createElement('canvas'); cur.bg.width = LJK.W; cur.bg.height = LJK.H;
+  const x = cur.bg.getContext('2d'), d = x.createImageData(LJK.W, LJK.H);
+  r.sheet.forEach((v, i) => { d.data[i*4] = d.data[i*4+1] = d.data[i*4+2] = v; d.data[i*4+3] = 255; });
+  x.putImageData(d, 0, 0);
+  const id = $('idcv'); id.width = 660; id.height = 135; id.getContext('2d').drawImage(cur.bg, 70, 190, 660, 135, 0, 0, 660, 135);
+  $('hasil').hidden = false; render();
+  if (queue.length) say(`Masih ${queue.length} foto menunggu setelah ini.`);
+}
+function render() {
+  const m = meta(); if (!cur || !m) return;
+  const cv = $('cv'), top = 330; cv.width = LJK.W; cv.height = LJK.H - top;
+  const x = cv.getContext('2d'); x.drawImage(cur.bg, 0, -top);
+  const key = keyIdx(), P = parts(), s = LJK.score(cur.marks, key, P), doubt = [], total = relRows().length;
+  const ring = (p, r, color, dash) => { x.strokeStyle = color; x.lineWidth = 3.5; x.setLineDash(dash || []); x.beginPath(); x.arc(p[0], p[1] - top, r + 2, 0, 7); x.stroke(); };
+  R.forEach((row, i) => {
+    if (!P.includes(row.part)) return;
+    const {pos, fill} = cur.m[i], valid = s.status[i] !== null; let unsure = false;
+    pos.forEach((p, j) => {
+      const on = cur.marks[i][j], isKey = key[i].includes(j);
+      if (on) ring(p, row.r, !valid ? '#1565c0' : isKey ? '#0a8f4c' : '#d93025');
+      else if (valid && isKey) ring(p, row.r, '#0a8f4c', [4, 3]);
+      if (fill[j] > 0.23 && fill[j] < 0.45 && !cur.fixed?.[i]) { unsure = true; ring(p, row.r + 2, '#e69500'); }
+    });
+    if (unsure) doubt.push(row.no + row.sub);
+  });
+  const complete = s.max === total;
+  $('nilai').textContent = complete ? s.nilai : '–';
+  $('rinci').textContent = !complete ? 'Kunci belum lengkap, hasil baca ditandai biru.' : m.jenis === 'pg30' ? `Benar ${s.p1} dari ${s.m1}` : `PG ${s.p1}/${s.m1} · Kompleks ${s.p2}/${s.m2} · Benar/Salah ${s.p3}/${s.m3}`;
+  const warn = [];
+  if (!complete) warn.push(`Kunci ${m.nama} baru terisi ${keyDone()} dari ${total} butir. Lengkapi di tab Kunci sebelum menyimpan.`);
+  if (doubt.length) warn.push('Cek nomor: ' + doubt.join(', ') + '.');
+  $('ragu').textContent = warn.join(' ');
+  cur.score = s; cur.complete = complete;
+}
+$('cv').onclick = e => {
+  const b = e.target.getBoundingClientRect(), px = (e.clientX - b.left) * LJK.W / b.width, py = (e.clientY - b.top) * e.target.height / b.height + 330, P = parts();
+  let hit = null;
+  cur.m.forEach((m, i) => { if (P.includes(R[i].part)) m.pos.forEach((p, j) => { const d = Math.hypot(p[0] - px, p[1] - py); if (d < 16 && (!hit || d < hit.d)) hit = {i, j, d}; }); });
+  if (!hit) return;
+  cur.marks[hit.i][hit.j] = !cur.marks[hit.i][hit.j]; (cur.fixed ||= {})[hit.i] = true; render();
+};
+$('zoom').onclick = () => { const on = $('cv').classList.toggle('big'); $('zoom').setAttribute('aria-pressed', on); $('zoom').textContent = on ? 'Perkecil lembar' : 'Perbesar lembar'; };
+$('simpan').onclick = async () => {
+  if (!cur) return; const m = meta(), sid = $('psiswa').value, k = S.kelas[$('pkelas').value];
+  if (!m) return say('Pilih mata pelajaran dulu.');
+  if (!sid || !k) return say('Pilih kelas dan siswa dulu.');
+  if (!cur.complete) return say('Kunci belum lengkap. Lengkapi di tab Kunci sebelum menyimpan.');
+  const stu = k.siswa.find(x => x.id === sid), s = cur.score, P = parts();
+  const rec = {sid, nama: stu.n, kelas: k.nama, mapel: m.nama, jenis: m.jenis, p1: s.p1, p2: s.p2, p3: s.p3, total: s.total, max: s.max, nilai: s.nilai, waktu: now(),
+    jawab: cur.marks.map((mk, i) => !P.includes(R[i].part) ? '' : (mk.map((v, j) => v ? R[i].labels[j] : '').join('') || '-'))};
+  const ok = await w(() => db.collection('nilai/' + S.cur + '/baris').doc(sid).set(rec));
+  if (!ok) return;
+  S.nilai[sid] = rec; markSiswa(); drawProg(); drawRekap(); advance();
+  say(`Tersimpan: ${stu.n}, nilai ${s.nilai}.`); next();
+};
+for (const id of ['fcam', 'fgal']) $(id).onchange = e => {
+  queue = [...e.target.files]; e.target.value = ''; say('');
+  if (!S.cur) { queue = []; return say('Pilih atau tambah mata pelajaran dulu (tab Data).'); }
+  next();
+};
+$('pkelas').onchange = () => { pref.set('ljk-pkelas', $('pkelas').value); fillSiswa(); };
+$('psiswa').onchange = dupNote;
+
+/* ---------- rekap ---------- */
+const safe = v => { v = v == null ? '' : String(v); return /^[=+\-@]/.test(v) ? "'" + v : v; };
+const csv = rows => '﻿' + rows.map(r => r.map(v => `"${safe(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+const num = v => String(v).replace('.', ',');
+const kelasList = () => Object.values(S.kelas).sort((a, b) => NAT(a.nama, b.nama));
+function drawRekap() {
+  const k = S.kelas[$('rkelas').value], t = $('tbl'); t.textContent = '';
+  if (!k) { $('rstat').textContent = 'Data siswa belum ada. Tambahkan di tab Data.'; return; }
+  const got = k.siswa.map(s => S.nilai[s.id]).filter(Boolean), v = got.map(r => r.nilai);
+  $('rstat').textContent = `${meta()?.nama || ''}, kelas ${k.nama}: ${got.length} dari ${k.siswa.length} siswa diperiksa.` + (v.length ? ` Rata-rata ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)}, tertinggi ${Math.max(...v)}, terendah ${Math.min(...v)}.` : '');
+  const head = el('tr'); ['No', 'Nama', 'Poin', 'Nilai', ''].forEach(h => head.append(el('th', h))); t.append(head);
+  k.siswa.forEach((s, i) => {
+    const r = S.nilai[s.id], tr = el('tr'); tr.append(el('td', i + 1), el('td', s.n));
+    if (r) { tr.append(el('td', `${r.total}/${r.max}`), el('td', r.nilai)); }
+    else { tr.append(el('td', 'belum', {className: 'none'}), el('td', '–', {className: 'none'})); }
+    const td = el('td');
+    if (r && S.canWrite) {
+      const b = el('button', 'Hapus', {type: 'button'});
+      b.onclick = async () => { if (b.textContent === 'Hapus') { b.textContent = 'Yakin?'; return; } if (await w(() => db.doc(`nilai/${S.cur}/baris/${s.id}`).delete())) { delete S.nilai[s.id]; markSiswa(); drawProg(); drawRekap(); } };
+      td.append(b);
+    }
+    tr.append(td); t.append(tr);
+  });
+}
+async function loadAll() {
+  const out = {};
+  for (const id of Object.keys(S.mapel)) { const q = await db.collection('nilai/' + id + '/baris').get(); out[id] = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); }
+  return out;
+}
+async function matrix() {
+  const k = S.kelas[$('rkelas').value]; if (!k) return null;
+  const ids = Object.keys(S.mapel).sort((a, b) => S.mapel[a].nama.localeCompare(S.mapel[b].nama, 'id')), all = await loadAll();
+  return [['No', 'Nama', 'Kelas', ...ids.map(i => S.mapel[i].nama)], ...k.siswa.map((s, n) => [n + 1, s.n, k.nama, ...ids.map(i => all[i]?.[s.id] ? num(all[i][s.id].nilai) : '')])];
+}
+async function saveFile(filename, data) {
+  try {
+    if (downloads) await downloads.save({filename, data});
+    else if (!window.claude?.use) el('a', null, {href: URL.createObjectURL(new Blob([data], {type: 'text/csv'})), download: filename}).click();
+    else say('Unduhan tidak tersedia di sini. Gunakan Salin untuk Excel.');
+  } catch (e) { say('Unduhan dibatalkan atau gagal. Coba lagi atau gunakan Salin untuk Excel.'); }
+}
+const fname = s => s.replace(/[^\p{L}\p{N} _-]/gu, ' ').replace(/\s+/g, ' ').trim();
+$('unduh').onclick = async () => {
+  const m = meta(); if (!m) return say('Pilih mata pelajaran dulu.');
+  const rows = [['Kelas', 'Nama', 'Mapel', 'Poin PG', 'Poin PG Kompleks', 'Poin Benar/Salah', 'Poin', 'Poin Maks', 'Nilai']];
+  kelasList().forEach(k => k.siswa.forEach(s => { const r = S.nilai[s.id]; rows.push([k.nama, s.n, m.nama, ...(r ? [r.p1, r.p2, r.p3, r.total, r.max, num(r.nilai)] : ['', '', '', '', '', ''])]); }));
+  await saveFile(`Rekap LJK ${fname(m.nama)}.csv`, csv(rows));
+};
+$('unduhm').onclick = async () => { const r = await matrix(); if (!r) return say('Pilih kelas dulu.'); await saveFile(`Nilai kelas ${fname(S.kelas[$('rkelas').value].nama)}.csv`, csv(r)); };
+$('salin').onclick = async () => {
+  const r = await matrix(); if (!r) return say('Pilih kelas dulu.');
+  const text = r.map(x => x.map(v => safe(v).replace(/\s+/g, ' ')).join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(text); say('Rekap tersalin. Tempel di Excel.'); }
+  catch (e) { $('teks').hidden = false; $('teks').value = text; $('teks').select(); say('Salin teks di bawah, lalu tempel di Excel.'); }
+};
+let armedH = false;
+$('hitung').onclick = async e => {
+  if (!meta()) return say('Pilih mata pelajaran dulu.');
+  if (keyDone() < relRows().length) return say('Kunci belum lengkap, lengkapi dulu di tab Kunci.');
+  if (!armedH) { armedH = true; e.target.textContent = 'Ketuk lagi untuk menghitung ulang'; setTimeout(() => { armedH = false; e.target.textContent = 'Hitung ulang dari jawaban tersimpan'; }, 3000); return; }
+  armedH = false; e.target.textContent = 'Hitung ulang dari jawaban tersimpan';
+  let n = 0;
+  for (const [sid, rec] of Object.entries(S.nilai)) {
+    if (!rec.jawab) continue;
+    const marks = rec.jawab.map((s, i) => [...R[i].labels].map(L => s.includes(L))), s = LJK.score(marks, keyIdx(), parts());
+    if (s.total === rec.total && s.max === rec.max && s.nilai === rec.nilai) continue;
+    const upd = {p1: s.p1, p2: s.p2, p3: s.p3, total: s.total, max: s.max, nilai: s.nilai, dihitung: now()};
+    if (!await w(() => db.doc(`nilai/${S.cur}/baris/${sid}`).update(upd))) return;
+    Object.assign(S.nilai[sid], upd); n++;
+  }
+  drawRekap(); markSiswa(); say(n ? `${n} nilai diperbarui sesuai kunci terbaru.` : 'Semua nilai sudah sesuai kunci terbaru.');
+};
+$('rkelas').onchange = () => { pref.set('ljk-rkelas', $('rkelas').value); drawRekap(); };
+
+/* ---------- data: mapel dan siswa ---------- */
+let mlistSig = '';
+function drawMlist() {
+  const list = Object.entries(S.mapel).sort((a, b) => a[1].nama.localeCompare(b[1].nama, 'id')), sig = JSON.stringify(list.map(([id, m]) => [id, m.nama, m.jenis]));
+  if (sig === mlistSig) return; mlistSig = sig;
+  const box = $('mlist'); box.textContent = '';
+  if (!list.length) box.append(el('p', 'Belum ada mata pelajaran.', {className: 'mut'}));
+  list.forEach(([id, m]) => {
+    const row = el('div', null, {className: 'mrow'}), sel = el('select');
+    Object.entries(JENIS).forEach(([k, t]) => sel.append(new Option(t, k)));
+    sel.value = m.jenis; sel.disabled = !S.canEdit || !S.canWrite; sel.setAttribute('aria-label', 'Jenis ujian ' + m.nama);
+    sel.onchange = async () => { if (await w(() => db.doc('mapel/' + id).update({jenis: sel.value}))) say(`Jenis ${m.nama} diubah. Jalankan Hitung ulang di tab Rekap untuk nilai yang sudah tersimpan.`); };
+    row.append(el('span', m.nama), sel); box.append(row);
+  });
+}
+$('madd').onclick = async () => {
+  const names = $('mbaru').value.split(/\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (!names.length) return say('Tulis nama mata pelajaran, satu per baris.');
+  let n = 0;
+  for (const nm of names) {
+    const id = slug(nm); if (!id) continue;
+    let exists = !!S.mapel[id];
+    if (!exists && db) try { exists = (await db.doc('mapel/' + id).get()).exists; } catch (e) {}
+    if (exists) continue;
+    if (!await w(() => db.doc('mapel/' + id).set({nama: nm, jenis: $('mjenis').value, kunci: Array(R.length).fill(''), dibuat: now()}))) return;
+    n++;
+  }
+  $('mbaru').value = ''; say(n ? `${n} mata pelajaran ditambahkan. Isi kuncinya di tab Kunci.` : 'Semua nama itu sudah ada.');
+};
+Object.entries(JENIS).forEach(([k, t]) => $('mjenis').append(new Option(t, k)));
+function drawSstat() {
+  const ks = kelasList(), total = ks.reduce((a, k) => a + k.siswa.length, 0);
+  $('sstat').textContent = ks.length ? `${total} siswa di ${ks.length} kelas: ` + ks.map(k => `${k.nama} (${k.siswa.length})`).join(', ') + '.' : 'Belum ada data siswa.';
+  const can = S.canEdit && S.canWrite; $('impbox').hidden = !can;
+  if (!can && ks.length) $('sstat').textContent += ' Hanya Editor atau pemilik yang dapat mengubah data siswa.';
+}
+function parseRoster(text) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return {err: 'Tempelkan data siswa dulu.'};
+  const d = lines[0].includes('\t') ? '\t' : lines[0].includes(';') ? ';' : ',';
+  const cells = l => l.split(d).map(c => c.trim().replace(/^"|"$/g, '').trim());
+  const head = cells(lines[0]).map(c => c.toLowerCase());
+  let ni = head.indexOf('nama'), ki = head.indexOf('kelas'), start = 1;
+  if (ni < 0 || ki < 0) { if (head.length === 2) { ni = 0; ki = 1; start = 0; } else return {err: 'Baris pertama harus berisi judul kolom "Nama" dan "Kelas".'}; }
+  const byClass = new Map(); let total = 0, skipped = 0;
+  for (const l of lines.slice(start)) {
+    const c = cells(l), nama = (c[ni] || '').replace(/\s+/g, ' ').trim(), kelas = (c[ki] || '').replace(/\s+/g, '').replace(',', '.');
+    if (!nama || !kelas) { skipped++; continue; }
+    if (!byClass.has(kelas)) byClass.set(kelas, []); byClass.get(kelas).push(nama); total++;
+  }
+  if (!total) return {err: 'Tidak ada baris siswa yang terbaca.'};
+  return {byClass, total, skipped};
+}
+let pending = null;
+const resetApply = () => { pending = null; $('sapply').textContent = 'Terapkan data siswa'; };
+$('spaste').oninput = resetApply;
+$('sfile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; $('spaste').value = await f.text(); resetApply(); };
+$('sapply').onclick = async () => {
+  if (!pending) {
+    const r = parseRoster($('spaste').value); if (r.err) return say(r.err);
+    pending = r; $('sapply').textContent = `Terapkan ${r.total} siswa di ${r.byClass.size} kelas?`;
+    return say(r.skipped ? `${r.skipped} baris tanpa nama atau kelas dilewati. Ketuk tombol sekali lagi untuk menerapkan.` : 'Ketuk tombol sekali lagi untuk menerapkan.');
+  }
+  const r = pending; resetApply();
+  for (const [kn, names] of r.byClass) {
+    const old = S.kelas[kid(kn)]?.siswa || [], pool = new Map(), seen = {};
+    old.forEach(s => { const k = s.n.toUpperCase(); if (!pool.has(k)) pool.set(k, []); pool.get(k).push(s.id); });
+    const siswa = names.map(n => { const k = n.toUpperCase(); seen[k] = (seen[k] || 0) + 1; return {id: pool.get(k)?.shift() || 'n' + hash(kn + '|' + k + '|' + seen[k]), n}; });
+    if (!await w(() => db.doc('kelas/' + kid(kn)).set({nama: kn, siswa}))) return;
+  }
+  $('spaste').value = ''; say(`Data siswa diperbarui: ${r.total} siswa di ${r.byClass.size} kelas.`);
+};
+
+/* ---------- tab dan mulai ---------- */
+function show(t) {
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t));
+  ['periksa', 'kunci', 'rekap', 'data'].forEach(n => $(n).hidden = n !== t);
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { say(''); show(b.dataset.t); if (b.dataset.t === 'periksa' && cur) render(); });
+$('mapel').onchange = async () => { const next = $('mapel').value; await flushKey(); S.cur = next || null; $('mapel').value = next; switchMapel(); };
+show('periksa'); banner();
+(async () => {
+  try { if (window.claude?.use) [db, user, downloads] = await Promise.all(['db', 'user', 'downloads'].map(n => window.claude.use(n).catch(() => null))); } catch (e) {}
+  if (db) { S.shared = true; try { S.canWrite = (await user?.can('data.write')) !== false; S.canEdit = (await user?.canEdit()) !== false; } catch (e) {} }
+  else db = LocalDB();
+  banner();
+  const timer = setTimeout(() => { if (S.shared && !(S.loaded.mapel && S.loaded.kelas)) { S.slow = true; banner(); } }, 10000);
+  const fail = e => { $('mode').textContent = 'Koneksi ke data bersama terputus (' + (e?.code || 'kesalahan') + '). Muat ulang halaman.'; };
+  db.collection('kelas').onSnapshot(q => {
+    S.kelas = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); S.loaded.kelas = !q.metadata.fromCache;
+    if (S.loaded.mapel && S.loaded.kelas) { S.slow = false; clearTimeout(timer); banner(); }
+    drawKelas();
+  }, fail);
+  db.collection('mapel').onSnapshot(q => {
+    S.mapel = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); S.loaded.mapel = !q.metadata.fromCache;
+    if (S.loaded.mapel && S.loaded.kelas) { S.slow = false; clearTimeout(timer); banner(); }
+    onMapel();
+  }, fail);
+})();
+</script>
+
+</body></html>
